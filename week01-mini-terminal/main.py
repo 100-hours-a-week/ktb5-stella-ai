@@ -3,7 +3,7 @@
 import os  # 내부 파일 접근
 from datetime import datetime  # 시스템 날짜 확인
 
-# 한글을 지울 때 글자가 남는 문제를 막음 (Windows에는 없는 기능이라 없으면 넘어감)
+# 한글을 지울 때 글자가 남는 문제를 막음
 try:
     import readline
 except ImportError:
