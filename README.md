@@ -6,4 +6,7 @@
 #### **1주차 과제**
 - 리눅스 명령어를 가지고 추리 게임 CLI 프로그램을 만들었습니다.
 - 자세한 코드 파일은 **week01-mini-terminal**에서 확인하실 수 있습니다.
-- 코드 구현 전 설계 기획 내용은 https://app.notion.com/p/Week-01-CLI-445d4311f22f81a4aed2ff71538c0f62?source=copy_link 노션에서 확인 하실 수 있습니다. 
+- 코드 구현 전 설계 기획 내용은
+- https://app.notion.com/p/Week-01-CLI-445d4311f22f81a4aed2ff71538c0f62?source=copy_link 에서 확인 하실 수 있습니다. 
+
+#### **2주차 과제**
