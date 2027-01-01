@@ -4,8 +4,6 @@ import os  # 내부 파일 접근
 from datetime import datetime  # 시스템 날짜 확인
 
 
-
-
 ## main.py가 있는 폴더를 사용자 위치로 설정
 ## 마을을 게임 맵의 최상위로 설정 + 초기 게임 위치를 프랭크네집으로 설정
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
