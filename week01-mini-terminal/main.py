@@ -1,407 +1,19 @@
-# 0. 설정
-# 필요한 라이브러리 불러오기
 import os  # 내부 파일 접근
 from datetime import datetime  # 시스템 날짜 확인
-
-# 한글을 지울 때 글자가 남는 문제를 막음 (Windows에는 없는 기능이라 없으면 넘어감)
-try:
-    import readline
-except ImportError:
-    pass
-
-
-# main.py가 있는 폴더를 사용자 위치로 설정 >> 모든 폴더의 기본 위치로 설정
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-# 마을을 게임 맵의 최상위로 설정 >> 마을 밖을 벗어나지 않는 선으로 제한
-VILLAGE_DIR = os.path.join(BASE_DIR, "마을")
-# 초기 게임 시작 위치는 프랭크네집
-START_DIR = os.path.join(VILLAGE_DIR, "프랭크네집")
-
-
-
-# 아래에서 쓸 목록들 정리
-# 필요한것: 범인이름/용의자4명/일기장비밀번호/휴대폰비밀번호/print가 아닌 긴 멘트들 위주
-CRIMINAL = "에밀리"
-SUSPECTS = ["에밀리", "루카스", "마리아", "제임스"]
-
-# 휴대폰 비밀번호
-PHONE_PASSWORDS = {
-    "에밀리네집": "0730",
-    "루카스네집": "3333",
-    "마리아네집": "1220",
-    "제임스네집": "1987",
-}
-
-# 일기장 비밀번호 EX) 1219 형식으로 변경 >> 모두 공통으로 존재
-DIARY_PASSWORDS = datetime.now().strftime("%m%d")
-
-# 게임 시작 화면 문구 정리
-INFO_TEXT = """
-- 테마: <사라진 블루 다이아몬드 💎>
-경매 전날 밤, 프랭크 씨의 저택 금고에서
-50억짜리 블루 다이아몬드가 사라졌습니다.
-금고 안에는 겉보기에 똑같은 가짜 다이아만 남아 있습니다.
-
-🕵️ 용의자는 4명입니다.
-- 에밀리 : 프랭크 씨의 보석 감정사
-- 루카스 : 프랭크 씨의 조카
-- 마리아 : 프랭크 씨의 가정부
-- 제임스 : 프랭크 씨의 옆집 이웃 친구
-
-📍 먼저 현재 위치를 확인하고, 사건파일.txt로 사건 기록을 읽어 보세요.
-📍 명령어가 어렵다면 help를 입력하세요.
-"""
-
-# 명령어 안내 문구 정리
-HELP_TEXT = """
-- 명령어 안내
-
-[이동하기]
-1) pwd : 지금 내가 있는 폴더의 위치 확인
-- 사용법 : pwd
-
-2) ls : 지금 폴더 안에 있는 폴더/파일 확인
-- 사용법 : ls
-
-3) cd : 폴더 이동 (한 번에 한 곳만 이동 가능)
-- 안으로 들어가기 : cd 책상
-- 밖으로 나가기   : cd ..
-- 안 되는 예      : cd 에밀리네집/책상, cd ../에밀리네집
-
-[단서 찾기]
-4) cat : 파일 내용 전체 읽기
-- 사용법 : cat 일기장.txt
-- 안 되는 예 : cat 책상/일기장.txt
-
-5) grep : 파일에서 원하는 글자가 든 줄만 골라 읽기
-- 사용법 : grep 12/19 영수증뭉치.txt
-
-6) date : 오늘 날짜 확인
-- 사용법 : date
-
-[게임]
-7) echo : 범인 지목 (틀려도 계속 조사할 수 있어요)
-- 사용법 : echo 이름 > 범인.txt
-
-8) help : 명령어 안내 다시 보기
-9) exit : 게임 종료
-
-[꼭 알아두기]
-- 다른 집에 가려면 : cd .. (집 밖으로) -> ls (집 확인) -> cd 집이름
-- 다른 폴더의 파일은 cd로 먼저 이동한 뒤 읽을 수 있어요.
-- 파일 이름은 ls에 보이는 그대로 입력하세요. (.txt가 보이면 .txt까지)
-- 잠긴 파일의 비밀번호는 4자리예요. 틀려도 다시 cat을 입력하면 돼요.
-
-💡 범인은 증거를 쉽게 버리지 않는다… 어딘가 숨겨 두었을지도? (리눅스 명령어 중에 숨은걸 보는게 있던거 같기도??)
-"""
-
-# 성공 및 실패 문구 정리
-SUCCESS_TEXT = """
-    !!!!!사건 해결!!!!!
-    "...어떻게 아셨어요?"
-    에밀리의 손에서 감정용 돋보기가 툭 떨어졌습니다.
-
-    축하합니다, 탐정님! 범인을 정확히 지목했습니다.
-    블루 다이아몬드는 무사히 프랭크 씨에게 돌아갔습니다.
-
-"""
-
-FAIL_TEXT = """
-    ...수사 실패...
-    아쉽게도 범인을 잘못 지목했습니다.
-    진짜 범인은 아직 마을 어딘가에 숨어 있습니다.
-"""
-
-
-# 1. 개별 내부 함수 작성하기
-## 최대한 서칭해가며 내 힘으로 작성해보기
-
-
-# do_pwd : 현재 디렉토리 확인
-## 대부분 pwd를 입력 받도록 해서 예외가 일어날 경우가 적음
-
-def do_pwd(current_dir):
-    """
-    현재 폴더의 위치를 확인하게 해줍니다.
-
-    Args:
-        current_dir : str
-
-    Returns:
-        현재 폴더 위치 출력
-        /Users/..까지 다 출력하면 깔끔하지 않음 >BASE_DIR에서의 앞부분은 잘라주기
-    """
-
-    path = os.path.relpath(current_dir,BASE_DIR)
-    print(path)
-
-
-# do_date : 현재 컴퓨터 시스템 날짜 확인
-
-def do_date():
-    """
-    현재 시스템의 날짜를 확인하게 해줍니다.
-
-    Args;
-        없음
-
-    Returns:
-        현재 시스템 날짜를 사용자가 눈으로 확인할 수 있도록 도와줌 %Y-%m-%d %H:%M 형식으로 바꾸기
-
-    """
-
-    current_time= datetime.now().strftime('%Y-%m-%d %H:%M')
-    print(current_time)
-
-# do_ls : 현재 폴더의 내부 폴더/파일을 확인하는 함수 작성
-def do_ls(current_dir,show_hidden= False):
-    """
-    현재 폴더의 내부 폴더/ 파일을 확인해줍니다.
-
-    Args:
-        current_dir : str
-        show_hidden : boolean
-
-    Returns:
-        파일 목록들을 또 그안에서 폴더끼리, 파일끼리 묶어서 출력해줍니다.
-
-    *ls에 숨겨놓은 단서
-    *ls와 ls -a가 존재 >> 구분 필요
-    *또한, 사용자가 pwd랑 cd, cat 사용을 헷갈리지 않도록 파일과 폴더 정리 필요
-    """
-
-    file_list = os.listdir(current_dir)
-
-    if not show_hidden:  # ls 일때
-        file_list = [name for name in file_list if not name.startswith(".")]
-
-    # 이름만으로는 못 찾으니 현재 위치와 이어 붙인 경로로 폴더인지 확인함
-    another_folder_list = [fold for fold in file_list if os.path.isdir(os.path.join(current_dir, fold))]
-    also_file_list = [file for file in file_list if not os.path.isdir(os.path.join(current_dir, file))]
-
-    # 폴더가 있을 때만 출력함
-    if another_folder_list:
-        print("[폴더] cd로 들어갈 수 있어요.")
-        print(*another_folder_list, sep=", ")
-
-    # 파일이 있을 때만 출력함
-    if also_file_list:
-        print("[파일] cat이나 grep으로 읽을 수 있어요.")
-        print(*also_file_list, sep=", ")
-
-
-# do_cd : 현재 폴더에서 다른 폴더로 이동하는 도구
-## 그러면 폴더에서 파일로 이동이 가능할까? 불가 -> 무조건 폴더로써의 이동
-## 이를 방지하기 위해서 cd ..를 추가했었음
-def do_cd(current_dir, target_dir):
-    """
-    현재 폴더에서 다른 폴더로 이동하는 도구
-
-    Args:
-        current_dir : str
-        target_dir : str
-
-    Returns:
-        새 위치를 반환
-
-    *cd 루카스네집 입력을 했을 때, 실제 부모 폴더에서 연결해서 절대경로로 처리를 해줘야함
-    *사용자가 루카스네집에서 바로 에밀리네집으로 이동하려고 했을때? 무조건 cd ..을 거치고 지나가도록 강제해야함
-    *마을 밖의 사용자의 외부 폴더에 나가지 않도록 주의
-    *만약 사용자가 폴더가 아닌 파일로 이동하는 경우에는?
-    """
-    if "/" in target_dir:
-        print("한 번에 한 곳만 이동할 수 있어요. 하나씩 나눠서 이동해 보세요.")
-        print("cd 에밀리네집/책상 (X) / cd 에밀리네집 -> cd 책상 (O)")
-        return current_dir
-
-    new_path = os.path.abspath(os.path.join(current_dir, target_dir))
-
-    if os.path.isfile(new_path):
-        print("폴더만 cd를 쓸 수 있어요. 파일을 읽고 싶으면 cat이나 grep을 써보는건 어때요?")
-        return current_dir
-
-    if not os.path.exists(new_path):
-        print("지금 있는 곳 안에 그런 폴더는 없어요.")
-        print("혹시 다른집으로 갈 의도였다면 cd ..로 집 밖으로 나간뒤 이동하는건 어때요?")
-        return current_dir
-
-    if not new_path.startswith(VILLAGE_DIR):
-        print("마을 밖으로 이동하려고 하지 말아요. 위험해요.")
-        return current_dir
-
-    return new_path
-
-
-# do_cat : 파일의 내용을 읽을 수 있도록 해줌 > open 활용
-def do_cat(current_dir, filename):
-    """
-    파일의 내용을 읽을 수 있도록 도와줍니다.
-
-    Args:
-        current_dir: str
-        filename : str
-
-    Returns:
-        파일 내역을 읽어서 출력
-    *파일이 아닌 폴더를 읽으려고 할 경우 return
-    *파일이름이 존재하지 않을 경우
-    *check_lock 함수쪽에서 잠금을 열지 못했던 경우 다시 잠금을 풀라고 하고 안내
-    *위 경우를 제외하고는 내용을 볼 수 있도록 하기
-    """
-    # 다른 폴더의 파일을 바로 읽으려는 경우를 막음 (예: ../../main.py)
-    if "/" in filename:
-        print("지금 있는 곳의 파일만 읽을 수 있어요. cd로 먼저 이동해주세요.")
-        return
-
-    full_path = os.path.join(current_dir, filename)
-
-    # 파일도 폴더도 없는 이름인 경우
-    if not os.path.exists(full_path):
-        print("그런 이름의 파일이 없네요. ls로 다시 확인해보세요.")
-        print("혹시 다른집으로 가서 파일을 읽고 싶었다면 cd ..로 집 밖으로 나간뒤 cat을 해보는건 어때요?")
-        return
-
-    # 있긴 하지만 파일이 아닌 경우
-    if not os.path.isfile(full_path):
-        print("폴더는 cat으로 읽을 수 없어요. cd로 들어가서 ls로 파일을 확인해보세요.")
-        return
-
-    # 잠긴 파일인데 비밀번호를 못 푼 경우
-    if not check_lock(current_dir, filename):
-        print("아직 잠금이 풀리지 않았네요. 비밀번호를 알아낸 뒤 다시 입력해보세요.")
-        return
-
-    with open(full_path, "r", encoding="utf-8") as f:
-        result = f.read()
-
-    print(result)
-
-
-# do_grep : 찾는 글자만 골라주는 역할 (선택적 -> 유저가 발견하고 쓸지는 모르곘음)
-def do_grep(current_dir, search_word, filename):
-    """
-    파일에서 찾는 글자를 찾아줍니다.
-
-    Args:
-        current_dir : str
-        search-word : str
-        filename : str
-
-
-    Returns:
-        파일에서 찾은 줄만 출력해줌
-    *위의 do_cat 코드와 몇줄밖에 차이가 없음
-    """
-
-    # 다른 폴더의 파일에서 글자를 찾으려는 경우를 막음 (예: ../../main.py)
-    if "/" in filename:
-        print("지금 있는 곳의 파일만 읽을 수 있어요. cd로 먼저 이동해주세요.")
-        return
-
-    full_path = os.path.join(current_dir, filename)
-
-    # 파일도 폴더도 없는 이름인 경우
-    if not os.path.exists(full_path):
-        print("그런 이름의 파일이 없네요. ls로 다시 확인해보세요.")
-        print("혹시 다른집으로 가서 파일을 읽고 싶었다면 cd ..로 집 밖으로 나간뒤 grep을 해보는건 어때요?")
-        return
-
-    # 있긴 하지만 파일이 아닌 경우
-    if not os.path.isfile(full_path):
-        print("폴더에는 grep을 쓸 수 없어요. cd로 들어가서 ls로 파일을 확인해보세요.")
-        return
-
-    # 잠긴 파일인데 비밀번호를 못 푼 경우
-    if not check_lock(current_dir, filename):
-        print("아직 잠금이 풀리지 않았네요. 비밀번호를 알아낸 뒤 다시 입력해보세요.")
-        return
-
-    found = False
-
-    with open(full_path, "r", encoding="utf-8") as f:
-        for line in f:
-            if search_word in line:
-                print(line.strip())
-                found = True
-    if not found :
-        print("찾는 내용이 보이지 않네요. 다른 글자로 찾아보는 건 어때요?")
-
-
-# do_echo : 실제 범인의 이름을 맞추고 파싱하는 역할
-def do_echo(suspect_name):
-
-    """
-    실제 범인의 이름을 맞추고 뽑아줍니다.
-
-    Args:
-        suspect_name: str
-
-    Returns:
-        게임이 끝났는지 확인 True False
-
-    *기회가 1번밖에 없기 때문에 정말 지목할건지 한번 더 물어보는 구조
-    """
-
-    if input(">> 정말 지목할까요? (y/n): ").lower().strip() == "y":
-
-        if suspect_name == CRIMINAL:
-            print(SUCCESS_TEXT)
-            return True
-        else:
-            print(FAIL_TEXT)
-            print("더 자세히 들여다 보아요.. 다시 도전해보세요.")
-            return False
-
-    else:
-        print("흠.. 그러면 더 고민을 해보죠.")
-        return False
-
-
-
-# check_lock : 일기장, 휴대폰 (전화기록, 문자기록)의 잠금을 푸는 역할
-def check_lock(current_dir, filename):
-    """
-    일기장.txt, 휴대폰의 전화기록.txt, 문자기록.txt의 잠금을 풀어줍니다.
-
-    Args:
-        current_dir : str
-        filename : str
-
-    Returns:
-        True : 열어도 됨 / False : 비밀번호가 틀려서 못 엶
-    *do_cat에서 파일이름 정리는 이미 완료
-    """
-
-    if filename == "일기장.txt":
-        answer = DIARY_PASSWORDS
-        typed = input(">> 🔒 일기장이 잠겨있어요. 오늘 날짜 4자리 입력 (예: 1월 5일 -> 0105 / 모르면 엔터 후 date): ").strip()
-        if typed == answer:
-            return True
-        else:
-            return False
-
-    elif filename in ["문자.txt", "통화기록.txt"]:
-        for house, password in PHONE_PASSWORDS.items():
-            if house in current_dir:
-                answer = password
-
-        typed = input(">> 🔒 휴대폰이 잠겨있어요. 비밀번호 4자리 입력 (모르면 엔터 후 주변 파일에서 힌트 찾기): ").strip()
-        if typed == answer:
-            return True
-        else:
-            return False
-
-    else:
-        return True
-
+from config import (BASE_DIR, VILLAGE_DIR,START_DIR,
+                    CRIMINAL,SUSPECTS,
+                    SUCCESS_TEXT,INFO_TEXT,FAIL_TEXT,HELP_TEXT,
+                    DIARY_PASSWORDS,PHONE_PASSWORDS)
+
+from commands import (do_pwd, do_date, do_ls, do_cd, do_cat,do_grep, do_echo, check_lock)
 
 # 2. main: 전체 프로세스
 def main():
     #2-1 게임 시작 안내 출력
     print("블루 다이아몬드 사건 수사 게임에 오신 것을 환영합니다!")
 
-    # 2-2 게임 시작 여부 확인
-    ## 여기서는 게임 시작 안내를 하고 게임 종료시 바로 main 부분을 나갈 수 있도록 강제
+    # 2-2 게임 시작 여부 확인 > while True마다 step의 단계를 마무리 할 수 있도록 제어 
+    ## notion에 적어둔 게임 시작 안내 출력 부분 
     while True:
         answer = input(">> 게임을 시작하시겠습니까? (y/n): ").strip().lower()
 
@@ -415,12 +27,12 @@ def main():
 
         # 재시도 == 잘못된 입력
         else:
-            print("잘못된 입력입니다. y 또는 n을 입력해주세요.") ; continue
+            print("잘못된 입력입니다. y 또는 n을 입력해주세요.") ; continue # 계속 무한 루프 
 
 
     # 2-3 상태 관리 >> cd로 폴더 위치가 변경됨
     ## 사용자의 현재 위치를 알고 진행하도록 하기
-    current_dir = START_DIR
+    current_dir = START_DIR # 프랭크네집에서 초기 시작 
 
     # 2-4 환경 안내 (pwd -> ls -> cat 사건파일.txt 읽어보도록 유도)
     ## 2-4-1 현재 위치 확인 >> 사용자를 프랭크씨네집에 있음을 안내
@@ -471,10 +83,14 @@ def main():
 
         elif parts[0] == "cat" and len(parts) == 2 and parts[1] == "사건파일.txt":
             print("사건파일.txt의 내용은 다음과 같습니다.")
+            
+            
             with open(os.path.join(current_dir, "사건파일.txt"), "r", encoding="utf-8") as f:
                 print(f.read()) ; break
         else:
             print("먼저 cat 사건파일.txt를 입력해 사건파일을 확인해보세요.") ; continue
+
+
 
 
 
@@ -524,7 +140,7 @@ def main():
                 print("사용법: cd 장소이름  (예: cd 에밀리네집 / 밖으로 나가기: cd ..)")
             else:
                 # 이동한 위치를 current_dir에 다시 담음
-                current_dir = do_cd(current_dir, parts[1])
+                current_dir = do_cd(current_dir, parts[1]) # 위에서 어느 경우더라도 current_dir로 제한
 
         # cat: 파일 내용 출력함 (잠긴 파일이면 비밀번호 입력 요구함)
         elif command == "cat":
@@ -573,5 +189,5 @@ def main():
 
 
 # 3. 실행
-if __name__ == "__main__":
+if __name__ == "__main__": # 모듈 파일이름이 __main__일때 실행 
     main()
