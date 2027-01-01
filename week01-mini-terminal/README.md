@@ -23,7 +23,7 @@
   - 정리 : 주석 간격 정리
 
 - **혼자 한 부분**
-  - 코드 세부 구현 : `main.py`, `config.py`, `commands.py`
+  - 최종 코드 세부 구현 : `main.py`, `config.py`, `commands.py`
   - 기능 추가와 에러 수정 : AI의 답변을 참고해 디버깅
 
 ## 2. 스토리
