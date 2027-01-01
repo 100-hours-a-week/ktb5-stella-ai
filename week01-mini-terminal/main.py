@@ -1,6 +1,6 @@
 import os  # 내부 파일 접근
 from datetime import datetime  # 시스템 날짜 확인
-from config import (BASE_DIR, VILLAGE_DIR,START_DIR,
+from config import (BASE_DIR, VILLAGE_DIR,START_DIR, 
                     CRIMINAL,SUSPECTS,
                     SUCCESS_TEXT,INFO_TEXT,FAIL_TEXT,HELP_TEXT,
                     DIARY_PASSWORDS,PHONE_PASSWORDS)
