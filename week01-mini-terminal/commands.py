@@ -1,4 +1,4 @@
-# py 나눈 후 import 정리
+# py 나눈 후 import 정리 
 import os  # 내부 파일 접근
 from datetime import datetime  # 시스템 날짜 확인
 from config import BASE_DIR, VILLAGE_DIR,CRIMINAL,SUCCESS_TEXT,FAIL_TEXT,DIARY_PASSWORDS,PHONE_PASSWORDS
